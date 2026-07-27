@@ -21,6 +21,104 @@ async function callBackendAPI(imageDataUrl, sourceLang, targetLang) {
   return response.json();
 }
 
+async function generateTranslatedImage(imageSrc, blocks = []) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const w = img.naturalWidth || img.width || 1200;
+      const h = img.naturalHeight || img.height || 1600;
+      canvas.width = w;
+      canvas.height = h;
+
+      const ctx = canvas.getContext('2d');
+      // Draw base image
+      ctx.drawImage(img, 0, 0, w, h);
+
+      // Draw translated text blocks onto image
+      if (blocks && blocks.length > 0) {
+        const fontSize = Math.max(20, Math.round(w * 0.038));
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.textBaseline = 'top';
+
+        blocks.forEach(block => {
+          if (!block.translated) return;
+
+          const posX = Math.max(10, ((block.position?.left || 5) / 100) * w);
+          const posY = Math.max(10, ((block.position?.top || 5) / 100) * h);
+          const maxW = Math.max(((block.position?.width || 50) / 100) * w, 150);
+
+          const padding = Math.max(10, Math.round(fontSize * 0.45));
+          const text = block.translated;
+
+          // Word wrap text into lines
+          const words = text.split(' ');
+          let lines = [];
+          let currentLine = '';
+
+          for (let i = 0; i < words.length; i++) {
+            const word = words[i];
+            const testLine = currentLine ? `${currentLine} ${word}` : word;
+            const metrics = ctx.measureText(testLine);
+            if (metrics.width > maxW && currentLine) {
+              lines.push(currentLine);
+              currentLine = word;
+            } else {
+              currentLine = testLine;
+            }
+          }
+          if (currentLine) lines.push(currentLine);
+
+          // Calculate container dimensions
+          let maxLineWidth = 0;
+          lines.forEach(line => {
+            const m = ctx.measureText(line);
+            if (m.width > maxLineWidth) maxLineWidth = m.width;
+          });
+
+          const boxWidth = maxLineWidth + padding * 2;
+          const boxHeight = lines.length * (fontSize * 1.35) + padding * 2;
+          const cornerRadius = Math.max(8, Math.round(fontSize * 0.4));
+
+          // Draw rounded background box
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+          ctx.shadowBlur = 12;
+          ctx.shadowOffsetY = 4;
+
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(posX, posY, boxWidth, boxHeight, cornerRadius);
+          } else {
+            ctx.rect(posX, posY, boxWidth, boxHeight);
+          }
+          ctx.fill();
+          ctx.restore();
+
+          // Draw translated text
+          ctx.fillStyle = '#1c1b1f';
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          ctx.textBaseline = 'top';
+
+          lines.forEach((line, lineIdx) => {
+            ctx.fillText(
+              line,
+              posX + padding,
+              posY + padding + lineIdx * (fontSize * 1.35)
+            );
+          });
+        });
+      }
+
+      resolve(canvas.toDataURL('image/jpeg', 0.95));
+    };
+    img.onerror = (err) => reject(err);
+    img.src = imageSrc;
+  });
+}
+
 export default function ResultScreen() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,25 +162,15 @@ export default function ResultScreen() {
 
   const handleSave = async () => {
     try {
-      if (displayImage.startsWith('data:')) {
-        const link = document.createElement('a');
-        link.href = displayImage;
-        link.download = `translated_image_${Date.now()}.jpg`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else {
-        const res = await fetch(displayImage);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `translated_image_${Date.now()}.jpg`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-      }
+      const finalImageDataUrl = await generateTranslatedImage(displayImage, translationResult?.blocks);
+      
+      const link = document.createElement('a');
+      link.href = finalImageDataUrl;
+      link.download = `translated_image_${Date.now()}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (e) {
