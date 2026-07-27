@@ -18,17 +18,14 @@ jobs:
       - name: Install Dependencies
         run: npm install
         working-directory: ./functions
-      - name: Setup Firebase CLI
-        run: npm install -g firebase-tools
       - name: Create Functions .env
         run: |
           echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
         working-directory: ./functions
       - name: Deploy to Firebase
+        uses: w9jds/firebase-action@master
+        with:
+          args: deploy --only functions
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firebase_key.json
-        run: |
-          cat << 'EOF' > /tmp/firebase_key.json
-          ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          EOF
-          firebase deploy --only functions --project st-app-8eb83
+          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PROJECT_ID: st-app-8eb83
