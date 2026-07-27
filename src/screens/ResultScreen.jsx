@@ -62,14 +62,32 @@ export default function ResultScreen() {
     performTranslation();
   };
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const handleCopy = () => {
-    if (translationResult?.fullTranslated) {
-      navigator.clipboard?.writeText(translationResult.fullTranslated);
+  const handleSave = async () => {
+    try {
+      if (displayImage.startsWith('data:')) {
+        const link = document.createElement('a');
+        link.href = displayImage;
+        link.download = `translated_image_${Date.now()}.jpg`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        const res = await fetch(displayImage);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `translated_image_${Date.now()}.jpg`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (e) {
+      console.error("Save error:", e);
+      alert("사진 저장 중 오류가 발생했습니다.");
     }
   };
 
@@ -217,29 +235,18 @@ export default function ResultScreen() {
           </div>
           
           {/* Action Buttons Row */}
-          <div className="flex items-center justify-between gap-base pt-1">
-            <button 
-              onClick={handleCopy}
-              className="flex-1 flex flex-col items-center justify-center gap-1 py-base bg-surface-container-high rounded-xl hover:bg-surface-container-highest transition-colors active:scale-95"
-            >
-              <span className="material-symbols-outlined text-on-surface-variant">content_copy</span>
-              <span className="font-label-sm text-label-sm text-on-surface-variant">복사</span>
-            </button>
-            <button className="flex-1 flex flex-col items-center justify-center gap-1 py-base bg-surface-container-high rounded-xl hover:bg-surface-container-highest transition-colors active:scale-95">
-              <span className="material-symbols-outlined text-on-surface-variant">share</span>
-              <span className="font-label-sm text-label-sm text-on-surface-variant">공유</span>
-            </button>
+          <div className="flex items-center justify-center pt-1">
             <button 
               onClick={handleSave}
-              className="flex-1 flex flex-col items-center justify-center gap-1 py-base bg-primary-container text-on-primary-container rounded-xl hover:opacity-90 transition-opacity active:scale-95"
+              className="w-full flex items-center justify-center gap-2 py-3.5 bg-primary text-on-primary font-label-lg text-label-lg rounded-xl shadow-md hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
             >
               <span 
-                className="material-symbols-outlined" 
+                className="material-symbols-outlined text-[22px]" 
                 style={saved ? { fontVariationSettings: "'FILL' 1" } : {}}
               >
-                {saved ? 'check_circle' : 'bookmark'}
+                {saved ? 'check_circle' : 'download'}
               </span>
-              <span className="font-label-sm text-label-sm">{saved ? '저장됨' : '저장'}</span>
+              <span className="font-bold">{saved ? '핸드폰에 사진 저장됨!' : '핸드폰에 사진 저장하기'}</span>
             </button>
           </div>
         </section>
