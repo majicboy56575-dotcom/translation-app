@@ -6,15 +6,14 @@ export default function BottomNavBar() {
   const location = useLocation();
 
   const navItems = [
-    { id: 'onboarding', icon: 'translate', label: '번역', path: '/' },
-    { id: 'camera', icon: 'photo_camera', label: '카메라', path: '/camera', fill: true },
-    { id: 'result', icon: 'settings', label: '설정', path: '/result' }, // Just mapping to result for now
+    { id: 'camera', icon: 'photo_camera', label: 'กล้อง', path: '/', fill: true },
+    { id: 'result', icon: 'translate', label: 'ผลการแปล', path: '/result' },
   ];
 
   return (
     <nav className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-3 pb-safe bg-surface shadow-[0px_-2px_4px_rgba(15,23,42,0.05)] h-[72px]">
       {navItems.map((item) => {
-        const isActive = location.pathname === item.path;
+        const isActive = location.pathname === item.path || (item.path === '/' && location.pathname === '/camera');
         return (
           <div
             key={item.id}

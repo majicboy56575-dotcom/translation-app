@@ -126,8 +126,8 @@ export default function ResultScreen() {
 
   // State from navigation
   const imageData = location.state?.imageData;
-  const sourceLang = location.state?.sourceLang || '한국어';
-  const targetLang = location.state?.targetLang || '태국어';
+  const sourceLang = location.state?.sourceLang || 'เกาหลี';
+  const targetLang = location.state?.targetLang || 'ไทย';
 
   // API & Translation state
   const [loading, setLoading] = useState(false);
@@ -175,7 +175,7 @@ export default function ResultScreen() {
       setTimeout(() => setSaved(false), 2500);
     } catch (e) {
       console.error("Save error:", e);
-      alert("사진 저장 중 오류가 발생했습니다.");
+      alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ");
     }
   };
 
@@ -219,8 +219,8 @@ export default function ResultScreen() {
                 <div className="absolute inset-0 border-4 border-t-primary border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin"></div>
               </div>
               <div className="flex flex-col items-center gap-2">
-                <p className="text-white font-label-md text-label-md">이미지를 분석하는 중...</p>
-                <p className="text-white/60 font-label-sm text-label-sm">Gemini 2.0 Flash</p>
+                <p className="text-white font-label-md text-label-md">กำลังวิเคราะห์รูปภาพ...</p>
+                <p className="text-white/60 font-label-sm text-label-sm">Gemini Flash AI</p>
               </div>
             </div>
           )}
@@ -234,7 +234,7 @@ export default function ResultScreen() {
                 onClick={handleRetry}
                 className="mt-2 px-6 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md active:scale-95 transition-all"
               >
-                다시 시도
+                ลองอีกครั้ง
               </button>
             </div>
           )}
@@ -283,7 +283,7 @@ export default function ResultScreen() {
             <div className="flex gap-base">
               <button className="flex items-center gap-1 text-primary font-label-md text-label-md hover:opacity-70 active:scale-95 transition-all cursor-pointer">
                 <span className="material-symbols-outlined text-[18px]">volume_up</span>
-                듣기
+                ฟัง
               </button>
             </div>
           </div>
@@ -291,7 +291,7 @@ export default function ResultScreen() {
           {/* Comparison Card */}
           <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/30">
             <div className="p-base border-b border-outline-variant/20">
-              <h3 className="font-label-sm text-label-sm text-outline mb-1 uppercase tracking-wider">원본 텍스트</h3>
+              <h3 className="font-label-sm text-label-sm text-outline mb-1 uppercase tracking-wider">ข้อความต้นฉบับ</h3>
               <div className="max-h-24 overflow-y-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                 {loading ? (
                   <div className="space-y-2">
@@ -300,13 +300,13 @@ export default function ResultScreen() {
                   </div>
                 ) : (
                   <p className="font-body-md text-body-md text-on-surface italic">
-                    {translationResult?.fullOriginal || (error ? '—' : '분석 결과를 기다리는 중...')}
+                    {translationResult?.fullOriginal || (error ? '—' : 'กำลังรอผลการวิเคราะห์...')}
                   </p>
                 )}
               </div>
             </div>
             <div className="p-base bg-primary-container/10">
-              <h3 className="font-label-sm text-label-sm text-primary mb-1 uppercase tracking-wider">번역된 텍스트</h3>
+              <h3 className="font-label-sm text-label-sm text-primary mb-1 uppercase tracking-wider">ข้อความที่แปลแล้ว</h3>
               <div className="max-h-32 overflow-y-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                 {loading ? (
                   <div className="space-y-2">
@@ -315,7 +315,7 @@ export default function ResultScreen() {
                   </div>
                 ) : (
                   <p className="font-body-md text-body-md text-on-surface">
-                    {translationResult?.fullTranslated || (error ? '—' : '분석 결과를 기다리는 중...')}
+                    {translationResult?.fullTranslated || (error ? '—' : 'กำลังรอผลการวิเคราะห์...')}
                   </p>
                 )}
               </div>
@@ -334,7 +334,7 @@ export default function ResultScreen() {
               >
                 {saved ? 'check_circle' : 'download'}
               </span>
-              <span className="font-bold">{saved ? '핸드폰에 사진 저장됨!' : '핸드폰에 사진 저장하기'}</span>
+              <span className="font-bold">{saved ? 'บันทึกรูปภาพเรียบร้อยแล้ว!' : 'บันทึกรูปภาพลงในโทรศัพท์'}</span>
             </button>
           </div>
         </section>
