@@ -4,7 +4,7 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 
-const GEMINI_MODEL = 'gemini-flash-latest';
+const GEMINI_MODEL = 'gemini-2.0-flash';
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 function buildTranslationPrompt(sourceLang, targetLang) {
@@ -72,6 +72,7 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
           generationConfig: {
             temperature: 0.1,
             maxOutputTokens: 2048,
+            responseMimeType: "application/json",
           }
         })
       });
@@ -91,12 +92,31 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
       }
 
       // Parse JSON from response
-      const jsonStr = textContent.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
       let parsedResult;
       try {
-        parsedResult = JSON.parse(jsonStr);
-      } catch (e) {
-        return res.status(500).send({ error: "Failed to parse Gemini response as JSON", raw: textContent });
+        // First, try parsing as-is (responseMimeType should give clean JSON)
+        parsedResult = JSON.parse(textContent.trim());
+      } catch (e1) {
+        try {
+          // Fallback: strip markdown code fences (```json ... ``` or ```JSON ... ```)
+          let cleaned = textContent
+            .replace(/```(?:json|JSON)?\s*/g, '')
+            .replace(/```\s*/g, '')
+            .trim();
+          
+          // If still not valid, try extracting the first JSON object or array
+          if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+            const jsonMatch = cleaned.match(/[\{\[][\s\S]*[\}\]]/);  
+            if (jsonMatch) {
+              cleaned = jsonMatch[0];
+            }
+          }
+          
+          parsedResult = JSON.parse(cleaned);
+        } catch (e2) {
+          console.error("Failed to parse Gemini response:", textContent);
+          return res.status(500).send({ error: "Failed to parse Gemini response as JSON", raw: textContent });
+        }
       }
 
       return res.status(200).send(parsedResult);
