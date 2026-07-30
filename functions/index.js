@@ -126,4 +126,4 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
     }
   });
 });
-// trigger deployment test
+// trigger deployment with new API key
