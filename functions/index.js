@@ -1,11 +1,13 @@
 const { onRequest } = require("firebase-functions/v2/https");
 const cors = require("cors")({ origin: true });
 const admin = require("firebase-admin");
+const { GoogleAuth } = require("google-auth-library");
 
 admin.initializeApp();
 
-const GEMINI_MODEL = 'gemini-2.0-flash';
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const auth = new GoogleAuth({
+  scopes: ["https://www.googleapis.com/auth/cloud-platform"]
+});
 
 function buildTranslationPrompt(sourceLang, targetLang) {
   return `You are an OCR and translation assistant. Analyze this image and:
@@ -53,40 +55,65 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
       const mimeType = match[1];
       const base64Data = match[2];
 
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        console.error("GEMINI_API_KEY environment variable is missing.");
-        return res.status(500).send({ error: "Server configuration error" });
+      const requestPayload = {
+        contents: [{
+          parts: [
+            { text: buildTranslationPrompt(sourceLang, targetLang) },
+            { inlineData: { mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2048,
+          responseMimeType: "application/json",
+        }
+      };
+
+      let response;
+
+      // 1. Primary Attempt: Use Vertex AI with Google Cloud Service Account OAuth Token
+      // This uses st-app-8eb83's Blaze plan directly and requires NO API KEYS!
+      try {
+        const client = await auth.getClient();
+        const tokenResponse = await client.getAccessToken();
+        const token = tokenResponse.token;
+        const projectId = process.env.GCP_PROJECT || process.env.GCLOUD_PROJECT || 'st-app-8eb83';
+
+        const vertexEndpoint = `https://us-central1-aiplatform.googleapis.com/v1/projects/${projectId}/locations/us-central1/publishers/google/models/gemini-1.5-flash:generateContent`;
+
+        response = await fetch(vertexEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(requestPayload)
+        });
+      } catch (authError) {
+        console.warn("Vertex AI OAuth attempt failed, trying fallback:", authError.message);
       }
 
-      const response = await fetch(`${GEMINI_ENDPOINT}?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: buildTranslationPrompt(sourceLang, targetLang) },
-              { inlineData: { mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 2048,
-            responseMimeType: "application/json",
-          }
-        })
-      });
+      // 2. Fallback Attempt: Call Generative Language API with API Key if available
+      const apiKey = process.env.GEMINI_API_KEY;
+      if ((!response || !response.ok) && apiKey) {
+        const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+        response = await fetch(geminiEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestPayload)
+        });
+      }
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+      if (!response || !response.ok) {
+        const errorData = response ? await response.json().catch(() => ({})) : {};
         console.error("Gemini API Error:", errorData);
-        const errorMsg = errorData?.error?.message || `API Error: ${response.status}`;
+        const errorMsg = errorData?.error?.message || `API Error: ${response?.status || 500}`;
         return res.status(500).send({ error: errorMsg });
       }
 
       const data = await response.json();
       const textContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      
+
       if (!textContent) {
         return res.status(500).send({ error: "No response from Gemini API" });
       }
@@ -94,24 +121,21 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
       // Parse JSON from response
       let parsedResult;
       try {
-        // First, try parsing as-is (responseMimeType should give clean JSON)
         parsedResult = JSON.parse(textContent.trim());
       } catch (e1) {
         try {
-          // Fallback: strip markdown code fences (```json ... ``` or ```JSON ... ```)
           let cleaned = textContent
             .replace(/```(?:json|JSON)?\s*/g, '')
             .replace(/```\s*/g, '')
             .trim();
-          
-          // If still not valid, try extracting the first JSON object or array
+
           if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
-            const jsonMatch = cleaned.match(/[\{\[][\s\S]*[\}\]]/);  
+            const jsonMatch = cleaned.match(/[\{\[][\s\S]*[\}\]]/);
             if (jsonMatch) {
               cleaned = jsonMatch[0];
             }
           }
-          
+
           parsedResult = JSON.parse(cleaned);
         } catch (e2) {
           console.error("Failed to parse Gemini response:", textContent);
@@ -126,4 +150,3 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
     }
   });
 });
-// trigger deployment with new API key
