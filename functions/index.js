@@ -79,7 +79,7 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
         const token = tokenResponse.token;
         const projectId = process.env.GCP_PROJECT || process.env.GCLOUD_PROJECT || 'st-app-8eb83';
 
-        const vertexEndpoint = `https://us-central1-aiplatform.googleapis.com/v1/projects/${projectId}/locations/us-central1/publishers/google/models/gemini-1.5-flash:generateContent`;
+        const vertexEndpoint = `https://us-central1-aiplatform.googleapis.com/v1/projects/${projectId}/locations/us-central1/publishers/google/models/gemini-1.5-flash-001:generateContent`;
 
         response = await fetch(vertexEndpoint, {
           method: 'POST',
@@ -90,7 +90,12 @@ exports.translateImage = onRequest({ cors: true, maxInstances: 10 }, async (req,
           body: JSON.stringify(requestPayload)
         });
       } catch (authError) {
-        console.warn("Vertex AI OAuth attempt failed, trying fallback:", authError.message);
+        console.error("Vertex AI OAuth attempt failed:", authError.message, authError.stack);
+      }
+
+      if (response && !response.ok) {
+        const errText = await response.text().catch(() => "N/A");
+        console.error("Vertex AI REST API failed with status:", response.status, "Response:", errText);
       }
 
       // 2. Fallback Attempt: Call Generative Language API with API Key if available
